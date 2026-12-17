@@ -6880,8 +6880,10 @@ Per-player fog-of-war observation: projects the world's omniscient observation s
 
 ```typescript
 // src/session-bundle-diff.ts
-function snapshotAtTick(bundle: SessionBundle, tick: number): WorldSnapshot
+function snapshotAtTick<E, C>(bundle: SessionBundle<E, C, unknown>, tick: number): WorldSnapshot
 ```
+
+The reader accepts scenario recordings with typed debug data. It folds the selected interval in tick order without modifying the recording. In a zero-step scenario the terminal checkpoint at the initial tick wins the tie, as in `openAt`.
 
 Pure-data state materialization: the world snapshot at submission-tick `tick` (i.e. BEFORE stepping `tick`), folded from the bundle's nearest recorded snapshot plus `TickDiff`s — **zero World construction, no `worldFactory`**. Throws `BundleRangeError` (`too_low`/`too_high`) outside `[startTick, max(endTick, persistedEndTick)]` (incomplete bundles use `persistedEndTick`; the `max` recovers a legacy understated `endTick`), `BundleIntegrityError` `replay_across_failure` when any recorded failed tick precedes or equals the requested tick (folding across a failure is meaningless — inspect the terminal snapshot directly instead), and `missing_tick_entries` when the fold range has gapped tick entries (a truncated/tampered bundle body must error, not yield silently wrong state). Powers the MCP server's state tools (`docs/guides/mcp-server.md`) and `BundleViewer.diffSince`-style comparisons without game code.
 

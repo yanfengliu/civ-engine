@@ -4,6 +4,7 @@ import {
   World,
   runScenario,
   scenarioResultToBundle,
+  snapshotAtTick,
   type WorldConfig,
 } from '../src/index.js';
 
@@ -27,6 +28,27 @@ describe('scenarioResultToBundle', () => {
     expect(bundle.metadata.sourceKind).toBe('scenario');
     expect(bundle.metadata.sourceLabel).toBe('my-scenario');
     expect(bundle.schemaVersion).toBe(1);
+  });
+
+  it('agrees with replay on the final state of a scenario that never advanced the clock', () => {
+    const world = new World<Record<string, never>, Cmds>(mkConfig());
+    const result = runScenario<Record<string, never>, Cmds>({
+      name: 'no steps', world, setup: () => undefined,
+      run: () => { world.setState('label', 'terminal'); },
+      checks: [],
+    });
+    const bundle = scenarioResultToBundle(result);
+    const player = SessionReplayer.fromBundle(bundle, {
+      worldFactory: snap => {
+        const copy = new World<Record<string, never>, Cmds>(mkConfig());
+        copy.applySnapshot(snap);
+        return copy;
+      },
+    });
+    expect(player.selfCheck().coverage?.notRunReason).toBe('empty_horizon');
+    expect(player.stateAtTick(0)).toMatchObject({ state: { label: 'terminal' } });
+    expect(snapshotAtTick(bundle, 0)).toMatchObject({ state: { label: 'terminal' } });
+    expect(bundle.initialSnapshot).not.toHaveProperty('state.label');
   });
 
   it('options.sourceLabel overrides default', () => {

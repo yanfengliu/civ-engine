@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.4 — 2026-12-17
+
+A scenario that sets state without advancing the clock now returns its final state through both `snapshotAtTick` and replay. Verification still reports that no step ran.
+
 ## 2.15.3 — 2026-12-17
 
 Replay now checks command ticks and sequences before grouping submissions. A rejected command can no longer disappear behind an invalid tick or reuse another command’s identity at the same tick.

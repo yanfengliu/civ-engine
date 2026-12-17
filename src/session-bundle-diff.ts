@@ -347,9 +347,6 @@ function stateDiffNonEmpty(d: TickDiff): boolean {
   );
 }
 
-/** Hydrate the world's snapshot at the given submission-tick by walking the
- *  bundle's snapshots[] (closest preceding snapshot wins) and folding any
- *  TickDiffs from that snapshot up to (entryTick === submissionTick + 1). */
 /**
  * Public state materialization (1.1.0; mcp-server design-1 H1): the world
  * snapshot at submission-tick `tick` (i.e. BEFORE stepping `tick`), folded
@@ -358,7 +355,7 @@ function stateDiffNonEmpty(d: TickDiff): boolean {
  * a recorded TickFailure is meaningless and throws `replay_across_failure`.
  */
 export function snapshotAtTick<TEventMap, TCommandMap>(
-  bundle: SessionBundle<TEventMap, TCommandMap>,
+  bundle: SessionBundle<TEventMap, TCommandMap, unknown>,
   tick: number,
 ): WorldSnapshot {
   assertIntegerTick(tick);
@@ -394,7 +391,7 @@ export function snapshotAtTick<TEventMap, TCommandMap>(
   ];
   let base = all[0];
   for (const sn of all) {
-    if (sn.tick <= tick && sn.tick > base.tick) base = sn;
+    if (sn.tick <= tick && sn.tick >= base.tick) base = sn;
   }
   assertContiguousTickEntries(bundle.ticks, base.tick, tick, present);
   // Deep-clone: hydrateAtTick returns bundle.initialSnapshot / a snapshots entry
@@ -406,7 +403,7 @@ export function snapshotAtTick<TEventMap, TCommandMap>(
 }
 
 function hydrateAtTick<TEventMap, TCommandMap>(
-  bundle: SessionBundle<TEventMap, TCommandMap>,
+  bundle: SessionBundle<TEventMap, TCommandMap, unknown>,
   submissionTick: number,
 ): WorldSnapshot {
   // entryTick = submissionTick + 1 corresponds to the SessionTickEntry produced
@@ -420,7 +417,9 @@ function hydrateAtTick<TEventMap, TCommandMap>(
   ];
   let best = allSnapshots[0];
   for (const s of allSnapshots) {
-    if (s.tick <= submissionTick && s.tick > best.tick) best = s;
+    // A zero-step scenario can publish a terminal checkpoint at the
+    // initial tick. As in openAt, the terminal state wins that tie.
+    if (s.tick <= submissionTick && s.tick >= best.tick) best = s;
   }
   let running = best.snapshot;
   // A row labelled T describes the step that ended at T. Fold only
