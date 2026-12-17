@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.13.4 — 2026-12-16
+
+Replay and `snapshotAtTick` now refuse ambiguous tick or checkpoint rows and mislabeled entries. A `BundleIntegrityError` identifies the tick and the kind of conflict. Incomplete recordings still stop at their durable endpoint. No recording format changes.
+
 ## 2.13.3 — 2026-12-16
 
 Replay seeks and tick ranges now reject fractional and non-finite ticks with `BundleRangeError` and code `tick_not_integer`. A request for tick 1.5 used to silently open tick 2. Integer bounds and saved recordings are unchanged.

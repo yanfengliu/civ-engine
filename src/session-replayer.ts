@@ -24,7 +24,7 @@ import type { CommandExecutionResult, ComponentRegistry, World } from './world.j
 import type { WorldSnapshot } from './serializer.js';
 import { createForkBuilder, type ForkBuilder } from './session-fork.js';
 import { compareRegistration } from './session-registration.js';
-import { assertContiguousTickEntries, assertIntegerTick } from './session-continuity.js';
+import { assertContiguousTickEntries, assertIntegerTick, validateTimeline } from './session-continuity.js';
 import { describeSelfCheckCoverage } from './session-self-check-coverage.js';
 import { validateBundleMarkers } from './session-replayer-markers.js';
 import { assertBundleShape, assertFactoryContract } from './session-replayer-guards.js';
@@ -84,6 +84,7 @@ export class SessionReplayer<
     this._bundle = bundle;
     this._config = config;
     this._verifyVersionCompat();
+    validateTimeline(bundle);
     // Build per-tick indices once at construction. Commands are sorted by
     // sequence within a tick to preserve ordering for replay; events and
     // executions retain bundle order (already monotonic per tick).
@@ -317,7 +318,6 @@ export class SessionReplayer<
     for (let i = 0; i < allSnapshots.length - 1; i++) {
       const a = allSnapshots[i];
       const b = allSnapshots[i + 1];
-      if (b.tick === a.tick) continue;
       // A failure at b is inside (a,b]; a failure at a belongs to the preceding segment.
       if (md.failedTicks?.some(ft => ft > a.tick && ft <= b.tick)) {
         result.skippedSegments.push({ fromTick: a.tick, toTick: b.tick, reason: 'failure_in_segment' });

@@ -2,7 +2,7 @@
 // Literal interval/end-point expectations do not use production coverage helpers.
 import { describe, expect, it, vi } from 'vitest';
 import {
-  MemorySink, SessionRecorder, SessionReplayer, World,
+  MemorySink, SessionRecorder, SessionReplayer, World, snapshotAtTick,
   type SelfCheckResult, type SessionBundle, type WorldSnapshot,
 } from '../src/index.js';
 
@@ -60,6 +60,56 @@ function coverage(result: SelfCheckResult) {
 }
 
 const allChecks = { state: true, events: true, executions: true };
+
+describe('unambiguous recorded evidence', () => {
+  it.each([
+    ['duplicate_tick_entry', (b: Bundle) => {
+      const hidden = structuredClone(b.ticks[3]);
+      hidden.events[0].data.count = -100;
+      b.ticks.unshift(hidden);
+    }],
+    ['duplicate_checkpoint', (b: Bundle) => b.snapshots.push(structuredClone(b.snapshots[0]))],
+    ['duplicate_checkpoint', (b: Bundle) => b.snapshots.unshift({ tick: b.metadata.startTick, snapshot: b.initialSnapshot })],
+    ['checkpoint_tick_mismatch', (b: Bundle) => b.snapshots[0].snapshot.tick--],
+    ['checkpoint_tick_mismatch', (b: Bundle) => b.initialSnapshot.tick++],
+    ['diff_tick_mismatch', (b: Bundle) => b.ticks[1].diff.tick--],
+    ['missing_tick_events', (b: Bundle) => Reflect.deleteProperty(b.ticks[0], 'events')],
+    ['tick_outside_recording', (b: Bundle) => { b.ticks[0].tick = b.metadata.startTick; }],
+    ['checkpoint_outside_recording', (b: Bundle) => b.snapshots[1].tick++],
+    ['invalid_tick_bounds', (b: Bundle) => { b.metadata.endTick = NaN; }],
+  ] as const)('rejects %s before accepting or folding a corrupt recording', (code, spoil) => {
+    const bundle = record();
+    spoil(bundle);
+    for (const read of [
+      () => replay(bundle).replayer.selfCheck(),
+      () => replay(bundle).replayer.openAt(5),
+      () => snapshotAtTick(bundle, 5),
+    ]) {
+      expect(read).toThrowError(expect.objectContaining({ name: 'BundleIntegrityError', code }));
+    }
+  });
+
+  it('ignores duplicate rows beyond the durable end of an incomplete recording', () => {
+    const bundle = record();
+    bundle.metadata.incomplete = true;
+    bundle.metadata.persistedEndTick = 5;
+    bundle.snapshots.push(structuredClone(bundle.snapshots[1]));
+    bundle.ticks.push(structuredClone(bundle.ticks[8]));
+    const { replayer } = replay(bundle);
+    expect(replayer.selfCheck()).toMatchObject({ ok: true, checkedSegments: 1, coverage: { complete: true } });
+    expect(snapshotAtTick(bundle, 5).tick).toBe(5);
+  });
+
+  it('permits the scenario adapter’s single terminal snapshot for a zero-step scenario', () => {
+    const bundle = record(0);
+    bundle.metadata.sourceKind = 'scenario';
+    bundle.snapshots = [{ tick: bundle.metadata.startTick, snapshot: structuredClone(bundle.initialSnapshot) }];
+    const { replayer } = replay(bundle);
+    expect(coverage(replayer.selfCheck()).notRunReason).toBe('empty_horizon');
+    expect(replayer.openAt(0).tick).toBe(0);
+    expect(snapshotAtTick(bundle, 0).tick).toBe(0);
+  });
+});
 
 describe('selfCheck coverage: supplied recording, enabled comparisons and horizon only', () => {
   it('reports each complete segment and actual state comparison endpoint', () => {

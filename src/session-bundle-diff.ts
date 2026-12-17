@@ -16,7 +16,7 @@ import type { TickDiff } from './diff.js';
 import type { CommandSequenceMap } from './session-fork.js';
 import { applyTickDiff } from './apply-tick-diff.js';
 import { BundleIntegrityError, BundleRangeError } from './session-errors.js';
-import { assertContiguousTickEntries, assertIntegerTick } from './session-continuity.js';
+import { assertContiguousTickEntries, assertIntegerTick, validateTimeline } from './session-continuity.js';
 import { diffSnapshots } from './snapshot-diff.js';
 import type { WorldSnapshot } from './serializer.js';
 import {
@@ -362,6 +362,7 @@ export function snapshotAtTick<TEventMap, TCommandMap>(
   tick: number,
 ): WorldSnapshot {
   assertIntegerTick(tick);
+  const present = validateTimeline(bundle);
   const md = bundle.metadata;
   // Reachable-upper-bound rule shared with SessionReplayer.openAt (recovers a legacy understated endTick).
   const upper = replayableUpperBound(md);
@@ -395,7 +396,7 @@ export function snapshotAtTick<TEventMap, TCommandMap>(
   for (const sn of all) {
     if (sn.tick <= tick && sn.tick > base.tick) base = sn;
   }
-  assertContiguousTickEntries(bundle.ticks, base.tick, tick);
+  assertContiguousTickEntries(bundle.ticks, base.tick, tick, present);
   // Deep-clone: hydrateAtTick returns bundle.initialSnapshot / a snapshots entry
   // BY REFERENCE when no diffs apply, and applyTickDiff reuses nested
   // component/resource/state objects — a caller mutating the result would
