@@ -211,9 +211,10 @@ export class RenderAdapter<
     for (const [id, ref] of pending) {
       if (this.world.getEntityRef(id)?.generation === ref.generation) invalidatedIds.add(id);
     }
-    const previousKnown = new Map(this.knownRefs);
-    const previousRendered = new Map(this.renderedRefs);
-    const changes = collectEntityChanges(diff, previousKnown, this.world, invalidatedIds);
+    // Capture only touched IDs, before any projector callback can
+    // reconnect the adapter and replace the snapshot under this diff.
+    const changes = collectEntityChanges(diff, this.knownRefs, this.world, invalidatedIds);
+    const previousRendered = changes.map(change => this.renderedRefs.get(change.id) ?? null);
     const created: Array<RenderEntity<TView>> = [];
     const updated: Array<RenderEntity<TView>> = [];
     const destroyed: EntityRef[] = [];
@@ -227,8 +228,9 @@ export class RenderAdapter<
       destroyedKeys.add(key);
     };
 
-    for (const change of changes) {
-      const previousRenderedRef = previousRendered.get(change.id) ?? null;
+    for (let i = 0; i < changes.length; i++) {
+      const change = changes[i];
+      const previousRenderedRef = previousRendered[i];
       const currentRef = change.currentRef;
 
       if (currentRef === null) {
@@ -318,7 +320,7 @@ function collectEntityChanges<
   TState extends Record<string, unknown>,
 >(
   diff: TickDiff,
-  previousKnown: Map<EntityId, EntityRef>,
+  previousKnown: ReadonlyMap<EntityId, EntityRef>,
   world: World<TEventMap, TCommandMap, TComponents, TState>,
   invalidatedIds: ReadonlySet<EntityId>,
 ): RenderEntityChange[] {

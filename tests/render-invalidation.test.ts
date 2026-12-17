@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { World } from '../src/world.js';
 import { RenderAdapter, type RenderEntityChange, type RenderServerMessage } from '../src/render-adapter.js';
 import type { TickDiff } from '../src/diff.js';
@@ -186,6 +186,49 @@ describe('RenderAdapter explicit invalidation', () => {
     f.calls.length = 0;
     expect(f.tick().updated.map((entity) => entity.ref.id)).toEqual([1]);
     expect(f.calls).toEqual([1]);
+  });
+
+  it('does not walk the full reference maps for a quiet tick or one invalidated entity', () => {
+    const count = 10_000;
+    const f = fixture(count);
+    // Counting projections alone misses a full copy of each identity map.
+    const iterate = Map.prototype[Symbol.iterator];
+    let walks = 0;
+    const spy = vi.spyOn(Map.prototype, Symbol.iterator).mockImplementation(function (this: Map<number, unknown>) {
+      if (this.size === count) {
+        const first = this.get(0) as { id?: number; generation?: number } | undefined;
+        if (first?.id === 0 && first.generation === 0) walks++;
+      }
+      return iterate.call(this);
+    });
+    try {
+      f.tick();
+      f.adapter.invalidate([811]);
+      f.tick();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(f.calls).toEqual([811]);
+    expect(walks).toBe(0);
+  });
+
+  it('keeps the earlier view of later IDs if a projection reconnects the adapter', () => {
+    const f = fixture();
+    let reconnected = false;
+    f.onProject(id => {
+      if (id !== 0 || reconnected) return;
+      reconnected = true;
+      f.views.delete(1);
+      f.adapter.disconnect();
+      f.adapter.connect();
+    });
+    f.adapter.invalidate([0, 1]);
+    f.tick();
+    const outer = f.messages.find(message => message.type === 'renderTick');
+    if (outer?.type !== 'renderTick') throw new Error('Expected the original tick');
+    expect(reconnected).toBe(true);
+    expect(outer.data.render.destroyed).toEqual([{ id: 1, generation: 0 }]);
+    expect(outer.data.render.updated.map(entity => entity.ref.id)).toEqual([0]);
   });
 
   it('projects one changed unit among 10000 entities and matches a fresh full projection', () => {

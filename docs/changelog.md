@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.6 — 2026-12-17
+
+RenderAdapter now snapshots identity only for changed or explicitly invalidated entities. A small update no longer copies every known and displayed reference. Reconnecting from a projector keeps the previous identities for the in-flight update.
+
 ## 2.15.5 — 2026-12-17
 
 Replaying an input rejected by its validator no longer needs a handler when the recording and replay both reject it. Accepting an input without a handler still stops replay before the next step.
