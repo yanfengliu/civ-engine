@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.14.0 — 2026-12-16
+
+Replay verification now compares command submissions, including rejections. Inspect `submissionDivergences` for the original tick and sequence plus recorded and replayed results. `checkSubmissions` follows `checkExecutions` unless set explicitly. Existing recording files need no changes.
+
 ## 2.13.4 — 2026-12-16
 
 Replay and `snapshotAtTick` now refuse ambiguous tick or checkpoint rows and mislabeled entries. A `BundleIntegrityError` identifies the tick and the kind of conflict. Incomplete recordings still stop at their durable endpoint. No recording format changes.

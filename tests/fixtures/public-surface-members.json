@@ -1220,6 +1220,7 @@
     "checkEvents?",
     "checkExecutions?",
     "checkState?",
+    "checkSubmissions?",
     "stopOnFirstDivergence?"
   ],
   "SelfCheckRange": [
@@ -1233,7 +1234,8 @@
     "executionDivergences",
     "ok",
     "skippedSegments",
-    "stateDivergences"
+    "stateDivergences",
+    "submissionDivergences?"
   ],
   "SelfCheckUncoveredRange": [
     "fromTick",
@@ -1483,6 +1485,12 @@
   "SubcellSlotOffset": [
     "x",
     "y"
+  ],
+  "SubmissionDivergence": [
+    "actual",
+    "expected",
+    "sequence",
+    "tick"
   ],
   "SynthPlaytestConfig": [
     "advance?",

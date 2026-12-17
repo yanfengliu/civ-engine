@@ -1,4 +1,5 @@
 import { advanceOneTick } from './playtest-advance.js';
+import { submitReplayCommands } from './session-replay-commands.js';
 import type { JsonValue } from './json.js';
 import type {
   EntityRef,
@@ -14,7 +15,6 @@ import {
   BundleIntegrityError,
   BundleRangeError,
   BundleVersionError,
-  ReplayHandlerMissingError,
 } from './session-errors.js';
 import type { SessionSource } from './session-sink.js';
 import { replayableUpperBound } from './session-bundle.js';
@@ -36,6 +36,7 @@ import type {
   SelfCheckOptions,
   SelfCheckResult,
   StateDivergence,
+  SubmissionDivergence,
 } from './session-replayer-types.js';
 
 export type {
@@ -50,12 +51,13 @@ export type {
   SelfCheckUncoveredRange,
   SkippedSegment,
   StateDivergence,
+  SubmissionDivergence,
 } from './session-replayer-types.js';
 
 /**
  * Loads a `SessionBundle` (or `SessionSource`) and exposes replay /
  * inspection / verification primitives per spec §9. Determinism contract
- * enforcement is via `selfCheck()` (state / events / executions); the
+ * enforcement is via `selfCheck()` (state / events / submissions / executions); the
  * `worldFactory` is part of the contract per ADR 4.
  */
 export class SessionReplayer<
@@ -253,16 +255,7 @@ export class SessionReplayer<
     const world = this._constructReplayWorld(start.snapshot);
 
     for (let t = start.tick; t < targetTick; t++) {
-      const tickCommands = this._commandsByTick.get(t) ?? [];
-      for (const rc of tickCommands) {
-        if (!world.hasCommandHandler(rc.type as keyof TCommandMap)) {
-          throw new ReplayHandlerMissingError(
-            `replay needs handler for command type "${String(rc.type)}", not registered in worldFactory's world`,
-            { code: 'handler_missing', commandType: String(rc.type), tick: t },
-          );
-        }
-        world.submitWithResult(rc.type as keyof TCommandMap, rc.data as TCommandMap[keyof TCommandMap]);
-      }
+      submitReplayCommands(world, t, this._commandsByTick.get(t));
       if (this._config.advance) advanceOneTick(world, () => this._config.advance!(world));
       else world.step();
     }
@@ -294,13 +287,15 @@ export class SessionReplayer<
     const checkState = options.checkState ?? true;
     const checkEvents = options.checkEvents ?? true;
     const checkExecutions = options.checkExecutions ?? true;
+    const checkSubmissions = options.checkSubmissions ?? checkExecutions;
     const md = this._bundle.metadata;
     const horizon = { fromTick: md.startTick, toTick: replayableUpperBound(md) };
-    const enabledChecks = { state: checkState, events: checkEvents, executions: checkExecutions };
+    const enabledChecks = { state: checkState, events: checkEvents, submissions: checkSubmissions, executions: checkExecutions };
     const completed: Array<{ fromTick: number; toTick: number }> = [];
+    const submissionDivergences: SubmissionDivergence[] = [];
     const result: SelfCheckResult = {
       ok: true, checkedSegments: 0,
-      stateDivergences: [], eventDivergences: [], executionDivergences: [], skippedSegments: [],
+      stateDivergences: [], eventDivergences: [], submissionDivergences, executionDivergences: [], skippedSegments: [],
     };
     if (this._bundle.commands.length === 0 && horizon.toTick > horizon.fromTick) {
       console.warn(
@@ -324,13 +319,14 @@ export class SessionReplayer<
         continue;
       }
       assertContiguousTickEntries(this._bundle.ticks, a.tick, b.tick, presentTicks);
-      const segDiv = this._checkSegment(a, b, { checkState, checkEvents, checkExecutions });
+      const segDiv = this._checkSegment(a, b, { checkState, checkEvents, checkSubmissions, checkExecutions });
       result.checkedSegments++;
       completed.push({ fromTick: a.tick, toTick: b.tick });
       result.stateDivergences.push(...segDiv.state);
       result.eventDivergences.push(...segDiv.events);
+      submissionDivergences.push(...segDiv.submissions);
       result.executionDivergences.push(...segDiv.executions);
-      if (segDiv.state.length || segDiv.events.length || segDiv.executions.length) {
+      if (segDiv.state.length || segDiv.events.length || segDiv.submissions.length || segDiv.executions.length) {
         result.ok = false;
         if (options.stopOnFirstDivergence) { stopped = true; break; }
       }
@@ -348,10 +344,11 @@ export class SessionReplayer<
   private _checkSegment(
     a: SessionSnapshotEntry,
     b: SessionSnapshotEntry,
-    flags: { checkState: boolean; checkEvents: boolean; checkExecutions: boolean },
-  ): { state: StateDivergence[]; events: EventDivergence[]; executions: ExecutionDivergence[] } {
+    flags: { checkState: boolean; checkEvents: boolean; checkSubmissions: boolean; checkExecutions: boolean },
+  ): { state: StateDivergence[]; events: EventDivergence[]; submissions: SubmissionDivergence[]; executions: ExecutionDivergence[] } {
     const stateDivs: StateDivergence[] = [];
     const eventDivs: EventDivergence[] = [];
+    const submissionDivs: SubmissionDivergence[] = [];
     const execDivs: ExecutionDivergence[] = [];
     const world = this._constructReplayWorld(a.snapshot);
 
@@ -368,16 +365,7 @@ export class SessionReplayer<
 
     try {
       for (let t = a.tick; t < b.tick; t++) {
-        const tickCommands = this._commandsByTick.get(t) ?? [];
-        for (const rc of tickCommands) {
-          if (!world.hasCommandHandler(rc.type as keyof TCommandMap)) {
-            throw new ReplayHandlerMissingError(
-              `replay needs handler for command type "${String(rc.type)}", not registered in worldFactory's world`,
-              { code: 'handler_missing', commandType: String(rc.type), tick: t },
-            );
-          }
-          world.submitWithResult(rc.type as keyof TCommandMap, rc.data as TCommandMap[keyof TCommandMap]);
-        }
+        submitReplayCommands(world, t, this._commandsByTick.get(t), flags.checkSubmissions ? submissionDivs : undefined);
         if (this._config.advance) advanceOneTick(world, () => this._config.advance!(world));
         else world.step();
         if (flags.checkEvents) {
@@ -432,7 +420,7 @@ export class SessionReplayer<
       world.offCommandExecution(execListener);
     }
 
-    return { state: stateDivs, events: eventDivs, executions: execDivs };
+    return { state: stateDivs, events: eventDivs, submissions: submissionDivs, executions: execDivs };
   }
 
   private _verifyVersionCompat(): void {

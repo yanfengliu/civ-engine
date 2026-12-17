@@ -4,7 +4,7 @@
 // unchanged.
 
 import type { WorldSnapshot } from './serializer.js';
-import type { CommandExecutionResult, ComponentRegistry, World } from './world.js';
+import type { CommandExecutionResult, CommandSubmissionResult, ComponentRegistry, World } from './world.js';
 
 export interface ReplayerConfig<
   TEventMap extends Record<keyof TEventMap, unknown>,
@@ -41,6 +41,7 @@ export interface SelfCheckOptions {
   checkState?: boolean;                // default true
   checkEvents?: boolean;               // default true
   checkExecutions?: boolean;           // default true
+  checkSubmissions?: boolean;          // follows checkExecutions unless explicitly set
 }
 
 export interface StateDivergence {
@@ -55,6 +56,14 @@ export interface EventDivergence {
   tick: number;
   expected: Array<{ type: PropertyKey; data: unknown }>;
   actual: Array<{ type: PropertyKey; data: unknown }>;
+}
+
+export interface SubmissionDivergence {
+  tick: number;
+  /** Original sequence. The new world may start numbering afresh at a checkpoint. */
+  sequence: number;
+  expected: CommandSubmissionResult<PropertyKey>;
+  actual: CommandSubmissionResult<PropertyKey>;
 }
 
 export interface ExecutionDivergence {
@@ -84,7 +93,7 @@ export interface SelfCheckUncoveredRange extends SelfCheckRange {
 export interface SelfCheckCoverage {
   /** Existing replay horizon: incomplete uses persistedEndTick; otherwise max(endTick, persistedEndTick). */
   horizon: SelfCheckRange;
-  enabledChecks: { state: boolean; events: boolean; executions: boolean };
+  enabledChecks: { state: boolean; events: boolean; submissions?: boolean; executions: boolean };
   /** One interval per completed segment, including segments with divergences. */
   checkedRanges: SelfCheckRange[];
   /** State is compared only at these segment endpoints, never at every intermediate tick. */
@@ -101,6 +110,8 @@ export interface SelfCheckResult {
   checkedSegments: number;
   stateDivergences: StateDivergence[];
   eventDivergences: EventDivergence[];
+  /** Present since 2.14.0. Recorded and replayed submissions, including rejections. */
+  submissionDivergences?: SubmissionDivergence[];
   executionDivergences: ExecutionDivergence[];
   skippedSegments: SkippedSegment[];
   /** Always returned by selfCheck; optional for old consumer-created result objects. */

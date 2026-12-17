@@ -378,6 +378,7 @@
     "SubcellOccupancyOptions",
     "SubcellPlacement",
     "SubcellSlotOffset",
+    "SubmissionDivergence",
     "SynthPlaytestConfig",
     "SynthPlaytestResult",
     "System",

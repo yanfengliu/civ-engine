@@ -5393,6 +5393,7 @@ interface SelfCheckOptions {
   checkState?: boolean;              // default true
   checkEvents?: boolean;             // default true
   checkExecutions?: boolean;         // default true
+  checkSubmissions?: boolean;        // defaults to checkExecutions
 }
 
 interface SelfCheckRange { fromTick: number; toTick: number; } // transitions (fromTick,toTick]
@@ -5402,7 +5403,7 @@ interface SelfCheckUncoveredRange extends SelfCheckRange {
 }
 interface SelfCheckCoverage {
   horizon: SelfCheckRange;
-  enabledChecks: { state: boolean; events: boolean; executions: boolean };
+  enabledChecks: { state: boolean; events: boolean; submissions?: boolean; executions: boolean };
   checkedRanges: SelfCheckRange[];
   stateComparisonTicks: number[];
   uncoveredRanges: SelfCheckUncoveredRange[];
@@ -5416,6 +5417,7 @@ interface SelfCheckResult {
   checkedSegments: number;
   stateDivergences: StateDivergence[];
   eventDivergences: EventDivergence[];
+  submissionDivergences?: SubmissionDivergence[]; // present since 2.14.0
   executionDivergences: ExecutionDivergence[];
   skippedSegments: SkippedSegment[];      // segments containing failedTicks
   coverage?: SelfCheckCoverage;           // always returned; optional for old consumer objects
@@ -5426,9 +5428,22 @@ function deepEqualWithPath(a: unknown, b: unknown, path?: string): { equal: bool
 
 Range checks per spec §9.1: `< startTick` or `> max(endTick, persistedEndTick)` (or `> persistedEndTick` for incomplete bundles) throws `BundleRangeError`. The `max` keeps a legacy bundle whose `endTick` was never finalized (pre-1.1.4 live export) replayable up to its last persisted snapshot. `tick` at-or-after first `failedTicks` throws `BundleIntegrityError(code: 'replay_across_failure')`. Replay forward without payloads throws `BundleIntegrityError(code: 'no_replay_payloads')`. A gapped bundle body — tick entries missing in the replay range because a rolling-buffer history truncated past capacity, or the body was tampered — throws `BundleIntegrityError(code: 'missing_tick_entries')`; since v2.3.0 `openAt` enforces this continuity guard on the range it replays (previously only `snapshotAtTick` did). A missing handler in the factory throws the eager `registration_mismatch` on v0.8.18+ bundles; `ReplayHandlerMissingError` fires mid-replay for legacy bundles (no `registration` field) and under `skipRegistrationCheck`. Engine version cross-major throws `BundleVersionError`; cross-`b` within the same major and within-`b` mismatches warn. Cross-Node-major warns.
 
-`selfCheck` walks ascending positive snapshot pairs inside the existing replay horizon (initial + periodic + terminal). State is compared only at each reported terminal snapshot endpoint; enabled events and executions are compared per replayed transition, with submissionSequence excluded. Failed segments are skipped and gapped tick streams throw the existing missing_tick_entries diagnostic before replay. It never replays an unanchored tail.
+`selfCheck` walks ascending positive snapshot pairs inside the existing replay horizon (initial + periodic + terminal). State is compared only at each reported terminal snapshot endpoint; enabled events and executions are compared per replayed transition, with submissionSequence excluded. Enabled submission comparisons cover the commands before each transition. Replaying a rejected command can expose a changed decision even without an execution. Failed segments are skipped and gapped tick streams throw the existing missing_tick_entries diagnostic before replay. It never replays an unanchored tail.
 
 coverage is always returned, but optional in SelfCheckResult for consumer compatibility. All nonempty ranges describe (fromTick,toTick]; the horizon may be empty. complete means all positive-horizon intervals were compared for the enabled checks and at least one comparison ran; it is independent of ok. A divergent complete recording can have ok false and complete true. No payloads, no segments, all-skipped segments, all-disabled checks and empty horizons remain incomplete, with explicit notRunReason. stateComparisonTicks identifies only actual state endpoints; coverage does not prove every intermediate state or recording provenance. checkedSegments retains its old attempted-segment count, including when all checks are disabled.
+
+### `SubmissionDivergence`
+
+```ts
+interface SubmissionDivergence {
+  tick: number;
+  sequence: number;
+  expected: CommandSubmissionResult<PropertyKey>;
+  actual: CommandSubmissionResult<PropertyKey>;
+}
+```
+
+The outer tick and sequence identify the recorded command. Expected and actual give the complete submission results. The recorded sequence must match the recorded row. The replayed sequence may restart at a checkpoint. A missing recorded result raises `BundleIntegrityError` with code `missing_submission_result` when the check is enabled.
 
 ## Session Recording — scenarioResultToBundle
 

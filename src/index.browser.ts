@@ -219,6 +219,7 @@ export {
   type SelfCheckUncoveredRange,
   type StateDivergence,
   type EventDivergence,
+  type SubmissionDivergence,
   type ExecutionDivergence,
   type SkippedSegment,
   type MarkerValidationResult,

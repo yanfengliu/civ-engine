@@ -160,7 +160,7 @@ const replayer = SessionReplayer.fromBundle(bundle, {
 
 ## selfCheck
 
-`SessionReplayer.selfCheck()` walks consecutive snapshot pairs and verifies that replay produces the same state, events, and command executions as the recording. Divergences are reported in three categories:
+`SessionReplayer.selfCheck()` walks consecutive snapshot pairs and verifies that replay produces the same state, events, command submissions and executions as the recording. Each kind of mismatch has its own list.
 
 ```ts
 const result = replayer.selfCheck();
@@ -168,6 +168,7 @@ result.ok;                  // false if any divergence found
 result.checkedSegments;     // attempted snapshot segments; all-disabled checks still count
 result.stateDivergences;    // [{ fromTick, toTick, expected, actual, firstDifferingPath }]
 result.eventDivergences;    // [{ tick, expected: events[], actual: events[] }]
+result.submissionDivergences; // [{ tick, sequence, expected, actual }] since 2.14.0
 result.executionDivergences; // [{ tick, expected: results[], actual: results[] }]
 result.skippedSegments;     // [{ fromTick, toTick, reason: 'failure_in_segment' }]
 result.coverage?.complete;  // every interval compared for the enabled checks; false if none ran
@@ -175,7 +176,11 @@ result.coverage?.stateComparisonTicks; // actual state endpoints, not every inte
 result.coverage?.uncoveredRanges; // tails, failures or early stop, with explicit reasons
 ```
 
-Since 2.5.0, coverage always reports the existing metadata replay horizon, enabled checks, positive checked intervals (fromTick,toTick], actual state endpoints and uncovered ranges. A live or terminal-disabled recording can have an unchecked tail after its last snapshot; selfCheck describes that tail without replaying it. complete is relative to the enabled comparisons and independent of ok: a fully compared divergent recording can be complete and fail. Consumers requiring all three checks should inspect enabledChecks as well as ok and complete.
+Since 2.5.0, coverage always reports the existing metadata replay horizon, enabled checks, positive checked intervals (fromTick,toTick], actual state endpoints and uncovered ranges. A live or terminal-disabled recording can have an unchecked tail after its last snapshot; selfCheck describes that tail without replaying it. complete is relative to the enabled comparisons and independent of ok: a fully compared divergent recording can be complete and fail. Consumers requiring every comparison should inspect `enabledChecks` as well as `ok` and `complete`.
+
+A rejected command has no execution. Since 2.14.0 the replayer compares its recorded result with the result of submitting it again. For each interval (a,b], it checks submissions at ticks a through b−1. `checkSubmissions` follows `checkExecutions` unless you set it explicitly. The original sequence identifies the command even when a fresh world restarts its counter. A different rejection reason, message, validator, or details can explain a bug even when the final state matches.
+
+Seek ticks must be finite integers. Conflicting checkpoint or tick identities and missing event arrays raise `BundleIntegrityError` before replay can hide one row behind another. Incomplete recordings keep their durable horizon.
 
 Bundles without command payloads keep ok true, checkedSegments zero and the warning, but coverage is incomplete with no_payloads. The schema cannot distinguish a commandless session from stripped payloads, so the existing conservative no-op stays. Empty horizons, no snapshot segments, all-disabled checks and all-skipped failure segments are also incomplete with explicit notRunReason. Failure and early-stop intervals are named in uncoveredRanges. State comparison occurs only at reported snapshot endpoints; this is not a claim about every intermediate state or recording provenance.
 
