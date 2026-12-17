@@ -78,6 +78,35 @@ describe('checking recorded submissions separately from execution', () => {
     expect(replay(bundle).selfCheck()).toMatchObject({ ok: true, coverage: { complete: true } });
   });
 
+  it('can replay a genuine rejection with only a validator, but still guards accidental acceptance', () => {
+    const create = (accept: boolean) => {
+      const world = new World<Events, Commands>({ gridWidth: 4, gridHeight: 4, tps: 10 });
+      world.registerValidator('build', () => accept);
+      return world;
+    };
+    const world = create(false);
+    const recorder = new SessionRecorder({ world, sink: new MemorySink(), snapshotInterval: 2 });
+    recorder.connect();
+    expect(world.submit('build', { size: 1 })).toBe(false);
+    world.step();
+    world.step();
+    recorder.disconnect();
+    const bundle = recorder.toBundle() as unknown as Match;
+    expect(bundle.executions).toHaveLength(0);
+    const check = (accept: boolean) => SessionReplayer.fromBundle(bundle, {
+      worldFactory: snap => {
+        const copy = create(accept);
+        copy.applySnapshot(snap);
+        return copy;
+      },
+    });
+    expect(check(false).openAt(1).tick).toBe(1);
+    expect(check(false).selfCheck()).toMatchObject({ ok: true, coverage: { complete: true } });
+    for (const read of [() => check(true).openAt(1), () => check(true).selfCheck()]) {
+      expect(read).toThrowError(expect.objectContaining({ code: 'handler_missing' }));
+    }
+  });
+
   it('handles mid-session capture, rejection, two submissions at a tick and local sequence resets', () => {
     const bundle = record();
     expect(bundle.commands[0]).toMatchObject({ submissionTick: 1, sequence: 1, result: { accepted: false } });

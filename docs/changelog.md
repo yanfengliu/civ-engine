@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.5 — 2026-12-17
+
+Replaying an input rejected by its validator no longer needs a handler when the recording and replay both reject it. Accepting an input without a handler still stops replay before the next step.
+
 ## 2.15.4 — 2026-12-17
 
 A scenario that sets state without advancing the clock now returns its final state through both `snapshotAtTick` and replay. Verification still reports that no step ran.

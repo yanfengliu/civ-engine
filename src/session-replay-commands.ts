@@ -55,13 +55,18 @@ export function submitReplayCommands<C extends Record<keyof C, unknown>>(
   if (!commands) return;
   for (const command of commands) {
     const { type, data, sequence } = command;
-    if (!world.hasCommandHandler(type)) {
+    // A validator may reject a disabled command before it ever needs
+    // a handler. Still stop before advancing if replay would queue it.
+    const handled = world.hasCommandHandler(type);
+    const actual = handled || command.result?.accepted === false
+      ? world.submitWithResult(type as keyof C, data)
+      : undefined;
+    if (!actual || (!handled && actual.accepted)) {
       throw new ReplayHandlerMissingError(
         `replay needs handler for command type "${type}", not registered in worldFactory's world`,
         { code: 'handler_missing', commandType: type, tick },
       );
     }
-    const actual = world.submitWithResult(type as keyof C, data);
     if (!differences) continue;
 
     const expected = command.result;
