@@ -89,6 +89,25 @@ describe('unambiguous recorded evidence', () => {
     }
   });
 
+  it('hydrates out-of-order rows by their tick without rearranging the recording', () => {
+    const bundle = record(6, { interval: 3 });
+    const ordered = structuredClone(bundle);
+    bundle.ticks.reverse();
+    const { replayer } = replay(bundle);
+    expect(replayer.selfCheck({ checkTickDiffs: true })).toMatchObject({ ok: true, coverage: { complete: true } });
+    for (const at of [0, 1, 2, 3, 4, 5, 6]) {
+      const snapshot = snapshotAtTick(bundle, at);
+      expect(snapshot.tick).toBe(at);
+      expect(snapshot).toEqual(snapshotAtTick(ordered, at));
+      expect(replayer.stateAtTick(at).tick).toBe(at);
+    }
+    expect(bundle.ticks.map(row => row.tick)).toEqual([6, 5, 4, 3, 2, 1]);
+    bundle.metadata.incomplete = true;
+    bundle.metadata.persistedEndTick = 3;
+    expect(snapshotAtTick(bundle, 2)).toEqual(snapshotAtTick(ordered, 2));
+    expect(replay(bundle).replayer.selfCheck()).toMatchObject({ ok: true, coverage: { complete: true } });
+  });
+
   it('ignores duplicate rows beyond the durable end of an incomplete recording', () => {
     const bundle = record();
     bundle.metadata.incomplete = true;

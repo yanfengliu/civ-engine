@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.1 — 2026-12-17
+
+`snapshotAtTick` and bundle comparisons now fold diffs in tick order even if the supplied rows are shuffled. They leave the input array untouched.
+
 ## 2.15.0 — 2026-12-16
 
 Use `replayer.selfCheck({ checkTickDiffs: true })` to catch a change between checkpoints. `tickDiffDivergences` reports a field path and, for a component or resource row, the entity IDs on each side. The comparison is off by default and uses the existing recording.

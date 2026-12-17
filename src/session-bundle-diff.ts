@@ -423,18 +423,12 @@ function hydrateAtTick<TEventMap, TCommandMap>(
     if (s.tick <= submissionTick && s.tick > best.tick) best = s;
   }
   let running = best.snapshot;
-  // Fold TickDiffs from best.tick up to submissionTick.
-  // SessionTickEntry.tick = T+1 represents the diff produced by stepping T.
-  // To get state-at-submissionTick, we need to apply diffs whose
-  // entry.tick is in (best.tick, submissionTick + 1]? Wait — we want state
-  // BEFORE stepping submissionTick. That is state-after-stepping-(submissionTick-1).
-  // SessionTickEntry.tick = submissionTick is produced by stepping submissionTick-1.
-  // So we want all entries with entryTick in (best.tick, submissionTick] inclusive.
-  for (const te of bundle.ticks) {
-    if (te.tick > best.tick && te.tick <= submissionTick) {
-      running = applyTickDiff(running, te.diff);
-    }
-  }
+  // A row labelled T describes the step that ended at T. Fold only
+  // the requested interval, in the same order as the replay index.
+  // Sorting the filtered copy leaves the caller's evidence unchanged.
+  const steps = bundle.ticks.filter(row => row.tick > best.tick && row.tick <= submissionTick);
+  steps.sort((a, b) => a.tick - b.tick);
+  for (const row of steps) running = applyTickDiff(running, row.diff);
   return running;
 }
 
