@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.7 — 2026-12-17
+
+JSON validation tracks shallow ancestors without hashing every object and uses a weak set for deeper paths. Cycles, repeated references, getter order, diagnostics and detection of in-place state mutations keep their existing behaviour.
+
 ## 2.15.6 — 2026-12-17
 
 RenderAdapter now snapshots identity only for changed or explicitly invalidated entities. A small update no longer copies every known and displayed reference. Reconnecting from a projector keeps the previous identities for the in-flight update.

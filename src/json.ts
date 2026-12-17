@@ -6,7 +6,11 @@ export type JsonValue =
   | { [key: string]: JsonValue };
 
 export function assertJsonCompatible(value: unknown, label = 'value'): void {
-  const seen = new WeakSet<object>();
+  // Most state tables are wide but only a few objects deep. Comparing
+  // the current ancestors avoids hashing each row on every scan. Promote
+  // once on long paths so a deeply nested document stays linear.
+  const ancestors: object[] = [];
+  let seen: WeakSet<object> | undefined;
   // Successful validation needs no diagnostic string. Numeric breadcrumbs are
   // array indexes; object keys remain strings, including keys such as "0".
   const breadcrumbs: Array<string | number> = [];
@@ -35,8 +39,10 @@ export function assertJsonCompatible(value: unknown, label = 'value'): void {
     if (type !== 'object') reject('is not JSON-compatible');
 
     const object = current as object;
-    if (seen.has(object)) reject('contains a circular reference');
-    seen.add(object);
+    if (!seen && ancestors.length === 16) seen = new WeakSet(ancestors);
+    if (seen ? seen.has(object) : ancestors.includes(object)) reject('contains a circular reference');
+    if (seen) seen.add(object);
+    else ancestors.push(object);
 
     if (Array.isArray(current)) {
       for (let i = 0; i < current.length; i++) {
@@ -44,21 +50,22 @@ export function assertJsonCompatible(value: unknown, label = 'value'): void {
         visit(current[i]);
         breadcrumbs.pop();
       }
-      seen.delete(object);
-      return;
-    }
+    } else {
+      const prototype = Object.getPrototypeOf(current);
+      if (prototype !== Object.prototype && prototype !== null) {
+        reject('must be a plain object, array, or primitive');
+      }
 
-    const prototype = Object.getPrototypeOf(current);
-    if (prototype !== Object.prototype && prototype !== null) {
-      reject('must be a plain object, array, or primitive');
+      for (const [key, child] of Object.entries(current as Record<string, unknown>)) {
+        breadcrumbs.push(key);
+        visit(child);
+        breadcrumbs.pop();
+      }
     }
-
-    for (const [key, child] of Object.entries(current as Record<string, unknown>)) {
-      breadcrumbs.push(key);
-      visit(child);
-      breadcrumbs.pop();
-    }
-    seen.delete(object);
+    // A child may have promoted us during recursion. Only the active
+    // path counts as a cycle, so a later alias must be visited again.
+    if (seen) seen.delete(object);
+    else ancestors.pop();
   }
 
   visit(value);

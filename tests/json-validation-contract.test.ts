@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EngineError } from '../src/engine-error.js';
 import { assertJsonCompatible, cloneJsonValue, jsonFingerprint } from '../src/json.js';
 
@@ -44,6 +44,52 @@ describe('JSON validation diagnostics and observation contract', () => {
     const error = rejection({ ring: cycle });
     expect(error.message).toBe('payload.ring[1] contains a circular reference');
     expect(error.details).toEqual({ context: 'payload.ring[1]' });
+  });
+
+  it('does not hash every shallow row while validating a large table', () => {
+    const rows = Array.from({ length: 1024 }, (_, i) => ({ i, visible: true, position: [i, i + 1] }));
+    // Track only the rows under validation. Rechecking aliases and getters
+    // stays mandatory even when the value happens to occur in many rows.
+    const targets = new Set<object>(rows);
+    const add = WeakSet.prototype.add;
+    let hashes = 0;
+    const monitor = vi.spyOn(WeakSet.prototype, 'add').mockImplementation(function (this: WeakSet<object>, item: object) {
+      if (targets.has(item)) hashes++;
+      return add.call(this, item);
+    });
+    try {
+      assertJsonCompatible({ rows });
+    } finally {
+      monitor.mockRestore();
+    }
+    expect(hashes).toBe(0);
+  });
+
+  it.each([8, 15, 16, 17, 64, 256])('retains every active ancestor and forgets siblings at depth %i', depth => {
+    const root: unknown[] = [];
+    let end = root;
+    for (let i = 0; i < depth; i++) {
+      const child: unknown[] = [];
+      end.push(child);
+      end = child;
+    }
+    const shared = { active: true };
+    end.push(shared, shared);
+    expect(() => assertJsonCompatible({ root, shared, again: root })).not.toThrow();
+    end.push(root);
+    const path = 'payload.root' + '[0]'.repeat(depth) + '[2]';
+    expect(rejection({ root }).message).toBe(path + ' contains a circular reference');
+    end[2] = end;
+    expect(rejection({ root }).details).toEqual({ context: path });
+  });
+
+  it('checks a repeated object again after unwinding a deep branch', () => {
+    let reads = 0;
+    const leaf = { get value() { return ++reads === 1 ? 1 : NaN; } };
+    let nested: unknown = leaf;
+    for (let i = 0; i < 40; i++) nested = [nested];
+    expect(rejection({ nested, leaf }).message).toBe('payload.leaf.value must be a finite JSON number');
+    expect(reads).toBe(2);
   });
 
   it('keeps array holes invalid and object numeric keys distinct from indexes', () => {
