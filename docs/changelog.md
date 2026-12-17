@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.0 — 2026-12-16
+
+Use `replayer.selfCheck({ checkTickDiffs: true })` to catch a change between checkpoints. `tickDiffDivergences` reports a field path and, for a component or resource row, the entity IDs on each side. The comparison is off by default and uses the existing recording.
+
 ## 2.14.0 — 2026-12-16
 
 Replay verification now compares command submissions, including rejections. Inspect `submissionDivergences` for the original tick and sequence plus recorded and replayed results. `checkSubmissions` follows `checkExecutions` unless set explicitly. Existing recording files need no changes.

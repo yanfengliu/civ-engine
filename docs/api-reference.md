@@ -5394,6 +5394,7 @@ interface SelfCheckOptions {
   checkEvents?: boolean;             // default true
   checkExecutions?: boolean;         // default true
   checkSubmissions?: boolean;        // defaults to checkExecutions
+  checkTickDiffs?: boolean;          // default false
 }
 
 interface SelfCheckRange { fromTick: number; toTick: number; } // transitions (fromTick,toTick]
@@ -5403,7 +5404,7 @@ interface SelfCheckUncoveredRange extends SelfCheckRange {
 }
 interface SelfCheckCoverage {
   horizon: SelfCheckRange;
-  enabledChecks: { state: boolean; events: boolean; submissions?: boolean; executions: boolean };
+  enabledChecks: { state: boolean; events: boolean; submissions?: boolean; executions: boolean; tickDiffs?: boolean };
   checkedRanges: SelfCheckRange[];
   stateComparisonTicks: number[];
   uncoveredRanges: SelfCheckUncoveredRange[];
@@ -5419,6 +5420,7 @@ interface SelfCheckResult {
   eventDivergences: EventDivergence[];
   submissionDivergences?: SubmissionDivergence[]; // present since 2.14.0
   executionDivergences: ExecutionDivergence[];
+  tickDiffDivergences?: TickDiffDivergence[]; // present since 2.15.0
   skippedSegments: SkippedSegment[];      // segments containing failedTicks
   coverage?: SelfCheckCoverage;           // always returned; optional for old consumer objects
 }
@@ -5444,6 +5446,20 @@ interface SubmissionDivergence {
 ```
 
 The outer tick and sequence identify the recorded command. Expected and actual give the complete submission results. The recorded sequence must match the recorded row. The replayed sequence may restart at a checkpoint. A missing recorded result raises `BundleIntegrityError` with code `missing_submission_result` when the check is enabled.
+
+### `TickDiffDivergence`
+
+```ts
+interface TickDiffDivergence {
+  tick: number;
+  firstDifferingPath: string;
+  expectedEntityId?: number;
+  actualEntityId?: number;
+  only?: 'recorded' | 'replayed';
+}
+```
+
+With `checkTickDiffs: true`, `selfCheck` compares the recorded diff to `world.getDiff()` after every replayed step. Each mismatching tick yields one path. For a changed component or resource row, each side that has a row supplies its entity ID. The IDs can differ if a row was inserted, removed or reordered. The path is display text and store names may contain dots. A state write present on just one side includes the full key and `only` identifies that side. The result retains no diff payloads. Missing or skipped intervals remain outside the comparison.
 
 ## Session Recording — scenarioResultToBundle
 

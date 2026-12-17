@@ -216,6 +216,7 @@ export {
   type StateDivergence,
   type EventDivergence,
   type SubmissionDivergence,
+  type TickDiffDivergence,
   type ExecutionDivergence,
   type SkippedSegment,
   type MarkerValidationResult,

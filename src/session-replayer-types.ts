@@ -37,6 +37,8 @@ export interface ReplayerConfig<
 }
 
 export interface SelfCheckOptions {
+  /** Compare the published diff after each replayed step. Off by default. */
+  checkTickDiffs?: boolean;
   stopOnFirstDivergence?: boolean;     // default false
   checkState?: boolean;                // default true
   checkEvents?: boolean;               // default true
@@ -56,6 +58,16 @@ export interface EventDivergence {
   tick: number;
   expected: Array<{ type: PropertyKey; data: unknown }>;
   actual: Array<{ type: PropertyKey; data: unknown }>;
+}
+
+/** The first different row or field at this tick. No diff payload is retained. */
+export interface TickDiffDivergence {
+  tick: number;
+  firstDifferingPath: string;
+  expectedEntityId?: number;
+  actualEntityId?: number;
+  /** A top-level state write appeared on only one side. */
+  only?: 'recorded' | 'replayed';
 }
 
 export interface SubmissionDivergence {
@@ -93,7 +105,7 @@ export interface SelfCheckUncoveredRange extends SelfCheckRange {
 export interface SelfCheckCoverage {
   /** Existing replay horizon: incomplete uses persistedEndTick; otherwise max(endTick, persistedEndTick). */
   horizon: SelfCheckRange;
-  enabledChecks: { state: boolean; events: boolean; submissions?: boolean; executions: boolean };
+  enabledChecks: { state: boolean; events: boolean; submissions?: boolean; executions: boolean; tickDiffs?: boolean };
   /** One interval per completed segment, including segments with divergences. */
   checkedRanges: SelfCheckRange[];
   /** State is compared only at these segment endpoints, never at every intermediate tick. */
@@ -113,6 +125,7 @@ export interface SelfCheckResult {
   /** Present since 2.14.0. Recorded and replayed submissions, including rejections. */
   submissionDivergences?: SubmissionDivergence[];
   executionDivergences: ExecutionDivergence[];
+  tickDiffDivergences?: TickDiffDivergence[];
   skippedSegments: SkippedSegment[];
   /** Always returned by selfCheck; optional for old consumer-created result objects. */
   coverage?: SelfCheckCoverage;

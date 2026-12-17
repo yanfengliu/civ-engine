@@ -1,6 +1,6 @@
 # civ-engine
 
-![version](https://img.shields.io/badge/version-2.14.0-blue)
+![version](https://img.shields.io/badge/version-2.15.0-blue)
 
 > **Post-1.0, validated only by the sibling game repos that consume it.** The public API surface is frozen under semver as of `1.0.0`: additions ship as minors; breaking changes ship only as majors — removals through the deprecation policy, and behavior or default changes alike ([public API & invariants](docs/guides/public-api-and-invariants.md)). For substantial or high-risk changes, the policy calls for independent review when available; the fleet's multi-CLI review skill provides the review mechanics. No production deployment has exercised the engine end-to-end, so treat it as suitable for prototyping and AI-agent experiments. Pin a verified prebuilt archive (see [Install](#install)) and read the [changelog](docs/changelog.md) before upgrading.
 
@@ -132,7 +132,7 @@ Capabilities at a glance. Signatures and options live in the [API Reference](doc
 
 | Feature | What it does |
 | --- | --- |
-| **Session Recording & Replay** | `SessionRecorder` + `SessionReplayer` capture deterministic, replayable bundles of any run. `MemorySink`/`FileSink` for memory or disk, a marker API for annotations and engine-emitted assertions, and `selfCheck` comparisons of state, events, submissions and executions ([guide](docs/guides/session-recording.md)) |
+| **Session Recording & Replay** | `SessionRecorder` + `SessionReplayer` capture deterministic, replayable bundles of any run. `MemorySink`/`FileSink` for memory or disk, a marker API for annotations and engine-emitted assertions, and `selfCheck` comparisons of state, events, submissions, executions and optional per-tick diffs ([guide](docs/guides/session-recording.md)) |
 | **Counterfactual Replay** | `forkAt(tick).replace/insert/drop.run()` answers "what if the agent had submitted X here?" — produces a normal bundle plus a `Divergence` summary. `diffBundles()` compares any two bundles ([guide](docs/guides/session-recording.md)) |
 | **Bundle Viewer** | `BundleViewer` programmatic agent-driver API over a bundle: marker-anchored navigation, per-tick frames, and two-path `diffSince()` ([guide](docs/guides/bundle-viewer.md)) |
 | **Bundle Hotspots** | `bundleHotspots()` triage list of interesting ticks — tick failures, execution failures, duration outliers, and markers |

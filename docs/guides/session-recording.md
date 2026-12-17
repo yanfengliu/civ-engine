@@ -176,7 +176,19 @@ result.coverage?.stateComparisonTicks; // actual state endpoints, not every inte
 result.coverage?.uncoveredRanges; // tails, failures or early stop, with explicit reasons
 ```
 
-Since 2.5.0, coverage always reports the existing metadata replay horizon, enabled checks, positive checked intervals (fromTick,toTick], actual state endpoints and uncovered ranges. A live or terminal-disabled recording can have an unchecked tail after its last snapshot; selfCheck describes that tail without replaying it. complete is relative to the enabled comparisons and independent of ok: a fully compared divergent recording can be complete and fail. Consumers requiring every comparison should inspect `enabledChecks` as well as `ok` and `complete`.
+To find a transient movement error, enable the extra comparison only for the diagnostic run. The replayer reads one additional diff per checked transition. A different write order or a redundant write can be significant here even if the final state matches. A diff is a record of published changes and may omit changes that a game never marked dirty.
+
+```ts
+const trace = replayer.selfCheck({ checkTickDiffs: true });
+const first = trace.tickDiffDivergences?.[0];
+if (first) {
+  console.log(first.tick, first.firstDifferingPath, first.expectedEntityId, first.actualEntityId);
+}
+```
+
+For example, when a scout moves in the live game at tick 1 but waits in the replay, a position row can be missing at tick 1. The first checkpoint may be tick 1,000. For an extra state write, `only` identifies which side published it. Draining an external input queue may publish an empty array in the recording while replay already has an empty array. This is a real publication difference even when the values agree. Check the ID on each side of the differing row. In games that recycle IDs, resolve the generation at that tick before following the entity.
+
+Since 2.5.0, coverage always reports the existing metadata replay horizon, enabled checks, positive checked intervals (fromTick,toTick], actual state endpoints and uncovered ranges. A live or terminal-disabled recording can have an unchecked tail after its last snapshot; selfCheck describes that tail without replaying it. complete is relative to the enabled comparisons and independent of ok: a fully compared divergent recording can be complete and fail. Inspect `enabledChecks` as well as `ok` and `complete`. The tick diff comparison is off by default.
 
 A rejected command has no execution. Since 2.14.0 the replayer compares its recorded result with the result of submitting it again. For each interval (a,b], it checks submissions at ticks a through b−1. `checkSubmissions` follows `checkExecutions` unless you set it explicitly. The original sequence identifies the command even when a fresh world restarts its counter. A different rejection reason, message, validator, or details can explain a bug even when the final state matches.
 

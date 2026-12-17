@@ -59,7 +59,7 @@ function coverage(result: SelfCheckResult) {
   return result.coverage!;
 }
 
-const allChecks = { state: true, events: true, submissions: true, executions: true };
+const allChecks = { state: true, events: true, submissions: true, executions: true, tickDiffs: false };
 
 describe('unambiguous recorded evidence', () => {
   it.each([
@@ -186,7 +186,7 @@ describe('selfCheck coverage: supplied recording, enabled comparisons and horizo
     expect(result.ok).toBe(true);
     expect(result.checkedSegments).toBe(2); // Existing attempted-segment count stays compatible.
     expect(coverage(result)).toEqual({
-      horizon: { fromTick: 0, toTick: 9 }, enabledChecks: { state: false, events: false, submissions: false, executions: false },
+      horizon: { fromTick: 0, toTick: 9 }, enabledChecks: { state: false, events: false, submissions: false, executions: false, tickDiffs: false },
       checkedRanges: [], stateComparisonTicks: [],
       uncoveredRanges: [{ fromTick: 0, toTick: 9, reason: 'all_checks_disabled' }],
       complete: false, notRunReason: 'all_checks_disabled',

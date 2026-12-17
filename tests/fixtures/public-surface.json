@@ -386,6 +386,7 @@
     "SystemRegistration",
     "TICK_FAILURE_SCHEMA_VERSION",
     "TickDiff",
+    "TickDiffDivergence",
     "TickFailure",
     "TickFailurePhase",
     "TickFrame",

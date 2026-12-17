@@ -1221,6 +1221,7 @@
     "checkExecutions?",
     "checkState?",
     "checkSubmissions?",
+    "checkTickDiffs?",
     "stopOnFirstDivergence?"
   ],
   "SelfCheckRange": [
@@ -1235,7 +1236,8 @@
     "ok",
     "skippedSegments",
     "stateDivergences",
-    "submissionDivergences?"
+    "submissionDivergences?",
+    "tickDiffDivergences?"
   ],
   "SelfCheckUncoveredRange": [
     "fromTick",
@@ -1527,6 +1529,13 @@
     "resources",
     "state",
     "tags",
+    "tick"
+  ],
+  "TickDiffDivergence": [
+    "actualEntityId?",
+    "expectedEntityId?",
+    "firstDifferingPath",
+    "only?",
     "tick"
   ],
   "TickFailure": [

@@ -1,4 +1,5 @@
 import { advanceOneTick } from './playtest-advance.js';
+import { compareTickDiff } from './session-replay-diff.js';
 import { submitReplayCommands } from './session-replay-commands.js';
 import type { JsonValue } from './json.js';
 import type {
@@ -37,6 +38,7 @@ import type {
   SelfCheckResult,
   StateDivergence,
   SubmissionDivergence,
+  TickDiffDivergence,
 } from './session-replayer-types.js';
 
 export type {
@@ -52,6 +54,7 @@ export type {
   SkippedSegment,
   StateDivergence,
   SubmissionDivergence,
+  TickDiffDivergence,
 } from './session-replayer-types.js';
 
 /**
@@ -76,7 +79,7 @@ export class SessionReplayer<
   // per replayed tick → O(N·T) per segment, blocking spec §13.2 throughput
   // target on long captures.
   private readonly _commandsByTick: Map<number, Array<typeof this._bundle.commands[number]>>;
-  private readonly _eventsByTick: Map<number, typeof this._bundle.ticks[number]['events']>;
+  private readonly _ticksByTick: Map<number, SessionTickEntry<TEventMap, TDebug>>;
   private readonly _executionsByTick: Map<number, typeof this._bundle.executions>;
 
   private constructor(
@@ -99,9 +102,9 @@ export class SessionReplayer<
     for (const list of this._commandsByTick.values()) {
       list.sort((a, b) => a.sequence - b.sequence);
     }
-    this._eventsByTick = new Map();
+    this._ticksByTick = new Map();
     for (const tickEntry of bundle.ticks) {
-      this._eventsByTick.set(tickEntry.tick, tickEntry.events);
+      this._ticksByTick.set(tickEntry.tick, tickEntry);
     }
     this._executionsByTick = new Map();
     for (const exec of bundle.executions) {
@@ -288,13 +291,17 @@ export class SessionReplayer<
     const checkEvents = options.checkEvents ?? true;
     const checkExecutions = options.checkExecutions ?? true;
     const checkSubmissions = options.checkSubmissions ?? checkExecutions;
+    const checkTickDiffs = options.checkTickDiffs ?? false;
     const md = this._bundle.metadata;
     const horizon = { fromTick: md.startTick, toTick: replayableUpperBound(md) };
-    const enabledChecks = { state: checkState, events: checkEvents, submissions: checkSubmissions, executions: checkExecutions };
+    const enabledChecks = {
+      state: checkState, events: checkEvents, submissions: checkSubmissions, executions: checkExecutions, tickDiffs: checkTickDiffs,
+    };
     const completed: Array<{ fromTick: number; toTick: number }> = [];
     const submissionDivergences: SubmissionDivergence[] = [];
+    const tickDiffDivergences: TickDiffDivergence[] = [];
     const result: SelfCheckResult = {
-      ok: true, checkedSegments: 0,
+      ok: true, checkedSegments: 0, tickDiffDivergences,
       stateDivergences: [], eventDivergences: [], submissionDivergences, executionDivergences: [], skippedSegments: [],
     };
     if (this._bundle.commands.length === 0 && horizon.toTick > horizon.fromTick) {
@@ -319,14 +326,15 @@ export class SessionReplayer<
         continue;
       }
       assertContiguousTickEntries(this._bundle.ticks, a.tick, b.tick, presentTicks);
-      const segDiv = this._checkSegment(a, b, { checkState, checkEvents, checkSubmissions, checkExecutions });
+      const segDiv = this._checkSegment(a, b, { checkState, checkEvents, checkSubmissions, checkExecutions, checkTickDiffs });
       result.checkedSegments++;
       completed.push({ fromTick: a.tick, toTick: b.tick });
       result.stateDivergences.push(...segDiv.state);
       result.eventDivergences.push(...segDiv.events);
       submissionDivergences.push(...segDiv.submissions);
       result.executionDivergences.push(...segDiv.executions);
-      if (segDiv.state.length || segDiv.events.length || segDiv.submissions.length || segDiv.executions.length) {
+      for (const issue of segDiv.tickDiffs) tickDiffDivergences.push(issue);
+      if (segDiv.state.length || segDiv.events.length || segDiv.submissions.length || segDiv.executions.length || segDiv.tickDiffs.length) {
         result.ok = false;
         if (options.stopOnFirstDivergence) { stopped = true; break; }
       }
@@ -344,8 +352,12 @@ export class SessionReplayer<
   private _checkSegment(
     a: SessionSnapshotEntry,
     b: SessionSnapshotEntry,
-    flags: { checkState: boolean; checkEvents: boolean; checkSubmissions: boolean; checkExecutions: boolean },
-  ): { state: StateDivergence[]; events: EventDivergence[]; submissions: SubmissionDivergence[]; executions: ExecutionDivergence[] } {
+    flags: Required<Omit<SelfCheckOptions, 'stopOnFirstDivergence'>>,
+  ): {
+    state: StateDivergence[]; events: EventDivergence[]; submissions: SubmissionDivergence[];
+    executions: ExecutionDivergence[]; tickDiffs: TickDiffDivergence[];
+  } {
+    const tickDiffs: TickDiffDivergence[] = [];
     const stateDivs: StateDivergence[] = [];
     const eventDivs: EventDivergence[] = [];
     const submissionDivs: SubmissionDivergence[] = [];
@@ -368,8 +380,12 @@ export class SessionReplayer<
         submitReplayCommands(world, t, this._commandsByTick.get(t), flags.checkSubmissions ? submissionDivs : undefined);
         if (this._config.advance) advanceOneTick(world, () => this._config.advance!(world));
         else world.step();
+        if (flags.checkTickDiffs) {
+          const issue = compareTickDiff(this._ticksByTick.get(t + 1)!.diff, world.getDiff());
+          if (issue) tickDiffs.push(issue);
+        }
         if (flags.checkEvents) {
-          const expected = this._eventsByTick.get(t + 1) ?? [];
+          const expected = this._ticksByTick.get(t + 1)?.events ?? [];
           const actual = [...world.getEvents()] as Array<{ type: PropertyKey; data: unknown }>;
           if (!deepEqualOrdered(expected, actual)) {
             eventDivs.push({ tick: t + 1, expected: expected as Array<{ type: PropertyKey; data: unknown }>, actual });
@@ -420,7 +436,7 @@ export class SessionReplayer<
       world.offCommandExecution(execListener);
     }
 
-    return { state: stateDivs, events: eventDivs, submissions: submissionDivs, executions: execDivs };
+    return { state: stateDivs, events: eventDivs, submissions: submissionDivs, executions: execDivs, tickDiffs };
   }
 
   private _verifyVersionCompat(): void {
