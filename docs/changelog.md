@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.16.0 — 2026-12-17
+
+Tile renderers can read `VisibilityMap.getVisibleCellIndices(playerId)` and `getExploredCellIndices(playerId)` directly. Each returns a fresh array in row order, with index `y * width + x`. Position queries and serialized visibility keep their existing values.
+
 ## 2.15.8 — 2026-12-17
 
 A diff callback that reconnects a renderer no longer delivers one tick twice or leaves a listener behind after disconnection. New callbacks added during delivery start on the next tick. A callback removed before its turn is skipped.

@@ -148,12 +148,24 @@ export class VisibilityMap {
 
   getVisibleCells(playerId: VisibilityPlayerId): Position[] {
     const player = this.peekUpdated(playerId);
-    return player ? this.toPositions(player.visible) : [];
+    return player ? this.toPositions(sortedCells(player.visible)) : [];
   }
 
   getExploredCells(playerId: VisibilityPlayerId): Position[] {
     const player = this.peekUpdated(playerId);
-    return player ? this.toPositions(player.explored) : [];
+    return player ? this.toPositions(orderedExplored(player)) : [];
+  }
+
+  /** A detached row-major list of visible cells (y * width + x). */
+  getVisibleCellIndices(playerId: VisibilityPlayerId): number[] {
+    const player = this.peekUpdated(playerId);
+    return player ? sortedCells(player.visible) : [];
+  }
+
+  /** As getExploredCells, with one flat cell index per explored tile. */
+  getExploredCellIndices(playerId: VisibilityPlayerId): number[] {
+    const player = this.peekUpdated(playerId);
+    return player ? [...orderedExplored(player)] : [];
   }
 
   getSources(
@@ -169,7 +181,7 @@ export class VisibilityMap {
     const ids = this.sortedPlayerIds ??= [...this.players.keys()].sort(compareNormalizedKeys);
     const players: VisibilityMapState['players'] = ids.map((playerId) => {
       const player = this.players.get(playerId)!;
-      const explored = player.sortedExplored ??= [...player.explored].sort((a, b) => a - b);
+      const explored = orderedExplored(player);
       return [playerId, { sources: this.copySources(player), explored: [...explored] }];
     });
 
@@ -267,19 +279,27 @@ export class VisibilityMap {
     return visible;
   }
 
-  private toPositions(cells: Set<number>): Position[] {
-    return [...cells]
-      .sort((a, b) => a - b)
-      .map((cell) => ({
-        x: cell % this.width,
-        y: Math.floor(cell / this.width),
-      }));
+  private toPositions(cells: number[]): Position[] {
+    return cells.map((cell) => ({
+      x: cell % this.width,
+      y: Math.floor(cell / this.width),
+    }));
   }
 
   private toIndex(x: number, y: number): number {
     assertGridPoint(x, y, this.width, this.height);
     return y * this.width + x;
   }
+}
+
+function sortedCells(cells: Set<number>): number[] {
+  return [...cells].sort((a, b) => a - b);
+}
+
+// The state export and both explored views use exactly the same order.
+// Only a growth of the explored set invalidates this existing cache.
+function orderedExplored(player: PlayerVisibilityState): number[] {
+  return player.sortedExplored ??= sortedCells(player.explored);
 }
 
 function compareNormalizedKeys<T extends string | number>(

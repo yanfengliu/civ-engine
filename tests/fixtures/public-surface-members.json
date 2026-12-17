@@ -1591,10 +1591,12 @@
   "VisibilityMap": [
     "clearPlayer",
     "constructor",
+    "getExploredCellIndices",
     "getExploredCells",
     "getMetrics",
     "getSources",
     "getState",
+    "getVisibleCellIndices",
     "getVisibleCells",
     "height",
     "isExplored",
