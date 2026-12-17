@@ -14,6 +14,9 @@ export function validateTimeline<E, C, D>(bundle: SessionBundle<E, C, D>): Set<n
   function fail(tick: number, code: string, detail: string): never {
     throw new BundleIntegrityError(`tick ${tick}: ${detail}`, { code, tick: Number.isSafeInteger(tick) ? tick : null });
   }
+  // Live MemorySink exports before 1.1.4 left endTick at the start.
+  // The last checkpoint is the reliable horizon. Later rows still exist.
+  const limited = md.incomplete || md.endTick < md.persistedEndTick;
   if (initialSnapshot.tick !== start) {
     fail(start, 'checkpoint_tick_mismatch', 'initial checkpoint tick disagrees with the start tick');
   }
@@ -21,7 +24,7 @@ export function validateTimeline<E, C, D>(bundle: SessionBundle<E, C, D>): Set<n
   // The scenario adapter emits a terminal row even when it ran zero steps.
   const emptyScenario = md.sourceKind === 'scenario' && end === start && snapshots.length === 1;
   for (const { tick, snapshot } of snapshots) {
-    if (md.incomplete && tick > end) continue;
+    if (limited && tick > end) continue;
     if (checkpoints.has(tick) && !emptyScenario) {
       fail(tick, 'duplicate_checkpoint', 'duplicate checkpoint');
     }
@@ -35,7 +38,7 @@ export function validateTimeline<E, C, D>(bundle: SessionBundle<E, C, D>): Set<n
   }
   const present = new Set<number>();
   for (const { tick, diff, events } of ticks) {
-    if (md.incomplete && tick > end) continue;
+    if (limited && tick > end) continue;
     if (!Number.isSafeInteger(tick) || tick <= start || tick > end) {
       fail(tick, 'tick_outside_recording', 'tick entry outside the recording');
     }

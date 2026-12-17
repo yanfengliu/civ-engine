@@ -108,6 +108,21 @@ describe('unambiguous recorded evidence', () => {
     expect(replay(bundle).replayer.selfCheck()).toMatchObject({ ok: true, coverage: { complete: true } });
   });
 
+  it('recovers a live export with a stale end and a step beyond its last durable checkpoint', () => {
+    const bundle = record(4, { interval: 3, terminal: false });
+    expect(bundle.ticks.at(-1)?.tick).toBe(4);
+    expect(bundle.metadata.persistedEndTick).toBe(3);
+    bundle.metadata.endTick = bundle.metadata.startTick;
+    bundle.metadata.durationTicks = 0;
+    expect(replay(bundle).replayer.openAt(2).tick).toBe(2);
+    expect(snapshotAtTick(bundle, 2).tick).toBe(2);
+    expect(replay(bundle).replayer.selfCheck()).toMatchObject({ ok: true, coverage: { complete: true } });
+    expect(() => snapshotAtTick(bundle, 4)).toThrow();
+    const bad = structuredClone(bundle);
+    bad.ticks[0].diff.tick = 3;
+    expect(() => replay(bad)).toThrowError(expect.objectContaining({ code: 'diff_tick_mismatch' }));
+  });
+
   it('ignores duplicate rows beyond the durable end of an incomplete recording', () => {
     const bundle = record();
     bundle.metadata.incomplete = true;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.2 — 2026-12-17
+
+Live exports with an understated end tick work up to the last durable checkpoint even when extra steps follow it. Invalid evidence inside that interval still fails.
+
 ## 2.15.1 — 2026-12-17
 
 `snapshotAtTick` and bundle comparisons now fold diffs in tick order even if the supplied rows are shuffled. They leave the input array untouched.
