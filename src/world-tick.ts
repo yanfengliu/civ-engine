@@ -210,8 +210,13 @@ export abstract class WorldTick<
       // through to live component/state references, matching getDiff()'s
       // documented deep clone and the EventBus per-listener clone discipline
       // (full-review 2026-06-10 M4). Zero cost with zero listeners.
-      for (const listener of this.diffListeners) {
-        listener(cloneTickDiff(this.currentDiff!));
+      // A live Set loop would revisit a listener that resubscribes in
+      // its callback, possibly forever. Keep the original order but
+      // still respect an unsubscribe before a listener's turn.
+      if (this.diffListeners.size) {
+        for (const listener of [...this.diffListeners]) {
+          if (this.diffListeners.has(listener)) listener(cloneTickDiff(this.currentDiff!));
+        }
       }
     } catch (error) {
       return this.finalizeTickFailure(

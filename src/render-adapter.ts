@@ -144,6 +144,9 @@ export class RenderAdapter<
       return;
     }
 
+    // The snapshot callback can disconnect or finish a nested
+    // connection. Only the still-unsubscribed connection may install.
+    if (!this.connected || this.diffListener) return;
     this.diffListener = (diff: TickDiff) => {
       this.safeSend({
         type: 'renderTick',

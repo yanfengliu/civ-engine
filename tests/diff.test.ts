@@ -95,6 +95,28 @@ describe('State Diff', () => {
     expect(diffs).toEqual([{ tick: 1 }, { tick: 2 }, { tick: 3 }]);
   });
 
+  it('publishes at most once to each initial subscriber and respects removal before its turn', () => {
+    const world = new World({ gridWidth: 10, gridHeight: 10, tps: 60 });
+    const calls: string[] = [];
+    const later = () => { calls.push('later'); };
+    const removed = () => { calls.push('removed'); };
+    const first = () => {
+      calls.push('first');
+      if (calls.length !== 1) return;
+      world.offDiff(first);
+      world.onDiff(first);
+      world.offDiff(removed);
+      world.onDiff(later);
+    };
+    world.onDiff(first);
+    world.onDiff(removed);
+    world.onDiff(() => { calls.push('stable'); });
+    world.step();
+    expect(calls).toEqual(['first', 'stable']);
+    world.step();
+    expect(calls).toEqual(['first', 'stable', 'stable', 'first', 'later']);
+  });
+
   it('offDiff removes the callback', () => {
     const world = new World({ gridWidth: 10, gridHeight: 10, tps: 60 });
     const diffs: number[] = [];

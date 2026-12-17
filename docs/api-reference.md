@@ -2478,7 +2478,7 @@ Returns the most recent structured tick failure, or `null` if no tick has failed
 onDiff(fn: (diff: TickDiff) => void): void
 ```
 
-Subscribes to per-tick diffs. The callback fires at the end of each tick, after systems and resource processing. Each listener receives its own JSON-deep-cloned defensive copy (since v0.8.16) — mutating the diff cannot corrupt engine state or other listeners, matching `getDiff()`'s contract.
+Subscribes to per-tick diffs. The callback fires at the end of each tick, after systems and resource processing. Each function in the initial listener list runs at most once, in registration order, if still subscribed at its turn. New functions added during delivery begin on the next tick. Each listener receives its own JSON-deep-cloned defensive copy (since v0.8.16) — mutating the diff cannot corrupt engine state or other listeners, matching `getDiff()`'s contract.
 
 ```typescript
 world.onDiff((diff) => {

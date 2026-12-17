@@ -193,7 +193,9 @@ world.onDiff((diff) => {
 });
 ```
 
-Unsubscribe with `offDiff()`:
+Each callback present at the start of delivery can receive the current diff once. An earlier callback can unsubscribe a later one to skip it. Newly added callbacks receive their first update on the next tick.
+
+Use `offDiff()` to unsubscribe.
 
 ```typescript
 const listener = (diff: TickDiff) => { /* ... */ };

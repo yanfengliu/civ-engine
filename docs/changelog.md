@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.8 — 2026-12-17
+
+A diff callback that reconnects a renderer no longer delivers one tick twice or leaves a listener behind after disconnection. New callbacks added during delivery start on the next tick. A callback removed before its turn is skipped.
+
 ## 2.15.7 — 2026-12-17
 
 JSON validation tracks shallow ancestors without hashing every object and uses a weak set for deeper paths. Cycles, repeated references, getter order, diagnostics and detection of in-place state mutations keep their existing behaviour.

@@ -227,8 +227,35 @@ describe('RenderAdapter explicit invalidation', () => {
     const outer = f.messages.find(message => message.type === 'renderTick');
     if (outer?.type !== 'renderTick') throw new Error('Expected the original tick');
     expect(reconnected).toBe(true);
+    expect(f.messages.filter(message => message.type === 'renderTick')).toEqual([outer]);
     expect(outer.data.render.destroyed).toEqual([{ id: 1, generation: 0 }]);
     expect(outer.data.render.updated.map(entity => entity.ref.id)).toEqual([0]);
+  });
+
+  it('honours a disconnect while sending the initial snapshot', () => {
+    const f = fixture();
+    f.adapter.disconnect();
+    f.onSend(() => f.adapter.disconnect());
+    f.adapter.connect();
+    f.world.step();
+    expect(f.messages.map(message => message.type)).toEqual(['renderSnapshot']);
+  });
+
+  it('does not install a stale listener when a snapshot send replaces the connection', () => {
+    const f = fixture();
+    f.adapter.disconnect();
+    let replaced = false;
+    f.onSend(() => {
+      if (replaced) return;
+      replaced = true;
+      f.adapter.disconnect();
+      f.adapter.connect();
+    });
+    f.adapter.connect();
+    f.tick();
+    f.adapter.disconnect();
+    f.world.step();
+    expect(f.messages.map(message => message.type)).toEqual(['renderSnapshot', 'renderSnapshot', 'renderTick']);
   });
 
   it('projects one changed unit among 10000 entities and matches a fresh full projection', () => {
