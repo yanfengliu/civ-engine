@@ -3568,14 +3568,21 @@ getExploredCells(playerId: VisibilityPlayerId): Position[]
 
 Returns explored cells as positions.
 
-#### `getVisibleCellIndices(playerId)` and `getExploredCellIndices(playerId)`
+#### `getVisibleCellIndices(playerId)`
 
 ```typescript
 getVisibleCellIndices(playerId: VisibilityPlayerId): number[]
+```
+
+Returns the cells currently in sight, in the same order as `getVisibleCells`. Each number is the row-major index `y * width + x`. The returned array is a copy. An unknown player gets an empty array without creating a player.
+
+#### `getExploredCellIndices(playerId)`
+
+```typescript
 getExploredCellIndices(playerId: VisibilityPlayerId): number[]
 ```
 
-These return the same cells in the same order as the two position queries, as ascending indices `y * width + x`. Use them when indexing a tile buffer. Each call returns a new array. Mutating it has no effect on the map or future reads. An unknown player returns an empty array without creating a player. A pending source change is resolved on the same terms as a position query.
+Returns all explored cells, including those that have left sight, as a fresh array of ascending row-major indices. An unknown player gets an empty array. Both index queries resolve pending source changes on the same terms as their position queries.
 
 #### `getSources(playerId)`
 

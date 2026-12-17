@@ -118,7 +118,7 @@ Capabilities at a glance. Signatures and options live in the [API Reference](doc
 | --- | --- |
 | **Render Projection** | `RenderAdapter` preserves typed World components/state in projectors, projects snapshots/diffs and accepts selected-entity `invalidate()` requests for views affected by external data |
 | **Client Protocol** | Transport-agnostic typed messages with protocol version markers and structured accept/reject plus execute/fail/tick-fail outcomes |
-| **Player Observation** | `PlayerObserver` per-player fog-of-war projection — filtered snapshot plus an entered/updated/exited feed, with honest destroyed-vs-fog attribution |
+| **Player Observation** | `PlayerObserver` per-player fog-of-war projection — filtered snapshot plus an entered/updated/exited feed, with honest destroyed-vs-fog attribution. `VisibilityMap` also returns visible and explored cell indices for tile buffers. |
 
 ### Debugging & inspection
 

@@ -206,6 +206,11 @@ visibility.update();
 
 visibility.isVisible('player-1', 42, 40);  // true
 visibility.isExplored('player-1', 42, 40); // true
+
+// Draw explored ground first and light the tiles in sight over it.
+const fog = new Uint8Array(visibility.width * visibility.height);
+for (const i of visibility.getExploredCellIndices('player-1')) fog[i] = 1;
+for (const i of visibility.getVisibleCellIndices('player-1')) fog[i] = 2;
 ```
 
 Source centers may be finite fractions inside the map. Visibility is evaluated at integer cell coordinates using the inclusive circle equation, without rounding or a half-cell offset. Batch source edits before calling `update()`; only the final positions contribute to explored history. Point queries still require integers. For a moving source:

@@ -284,7 +284,7 @@ function explode(world: World, centerX: number, centerY: number, radius: number,
 }
 ```
 
-Visibility is a separate spatial utility: `VisibilityMap` accepts finite fractional source centers while visible/explored queries address integer cells. Its inclusive source circles use those cell coordinates directly, with no half-cell offset. See [Fog and Visibility](rts-primitives.md#fog-and-visibility) for batching and saved-state reader compatibility.
+Visibility is a separate spatial utility: `VisibilityMap` accepts finite fractional source centers while visible/explored queries address integer cells. Its inclusive source circles use those cell coordinates directly, with no half-cell offset. Use `getVisibleCellIndices(playerId)` and `getExploredCellIndices(playerId)` to address a tile buffer directly in row order with `y * width + x`. See [Fog and Visibility](rts-primitives.md#fog-and-visibility) for batching and saved-state reader compatibility.
 
 ### Distance to several destinations
 
