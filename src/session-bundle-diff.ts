@@ -16,7 +16,7 @@ import type { TickDiff } from './diff.js';
 import type { CommandSequenceMap } from './session-fork.js';
 import { applyTickDiff } from './apply-tick-diff.js';
 import { BundleIntegrityError, BundleRangeError } from './session-errors.js';
-import { assertContiguousTickEntries } from './session-continuity.js';
+import { assertContiguousTickEntries, assertIntegerTick } from './session-continuity.js';
 import { diffSnapshots } from './snapshot-diff.js';
 import type { WorldSnapshot } from './serializer.js';
 import {
@@ -361,16 +361,7 @@ export function snapshotAtTick<TEventMap, TCommandMap>(
   bundle: SessionBundle<TEventMap, TCommandMap>,
   tick: number,
 ): WorldSnapshot {
-  // Reject NaN/fractional up front: the engine's tick discipline is
-  // non-negative integers, and the range/failure/continuity checks below all
-  // pass for NaN (every comparison is false) — without this a NaN/2.5 tick
-  // would fold to a made-up state instead of erroring (full-review 2026-06-13 M5).
-  if (!Number.isInteger(tick)) {
-    throw new BundleRangeError(
-      `tick ${tick} must be a non-negative integer`,
-      { code: 'tick_not_integer', requested: Number.isFinite(tick) ? tick : null },
-    );
-  }
+  assertIntegerTick(tick);
   const md = bundle.metadata;
   // Reachable-upper-bound rule shared with SessionReplayer.openAt (recovers a legacy understated endTick).
   const upper = replayableUpperBound(md);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.13.3 — 2026-12-16
+
+Replay seeks and tick ranges now reject fractional and non-finite ticks with `BundleRangeError` and code `tick_not_integer`. A request for tick 1.5 used to silently open tick 2. Integer bounds and saved recordings are unchanged.
+
 ## 2.13.2 — 2026-12-16
 
 Refresh the engine and private MCP server lockfiles to address the failing dependency audit. The MCP server now reports 0.1.3. Its locked runtime uses cross-spawn 7.1.2. Both test environments now use Vite 8.4.4. Existing game integrations and recordings require no changes.

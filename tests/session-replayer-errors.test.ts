@@ -11,6 +11,7 @@ import {
   MemorySink,
   SessionRecorder,
   SessionReplayer,
+  snapshotAtTick,
   World,
 } from '../src/index.js';
 import type { SessionBundle } from '../src/index.js';
@@ -53,6 +54,53 @@ function expectIntegrity(fn: () => unknown, code: string): BundleIntegrityError 
   }
   throw new Error(`expected BundleIntegrityError ${code}`);
 }
+
+describe('recorded tick arguments', () => {
+  it.each([1.5, -0.5, NaN, Infinity, -Infinity])('rejects %s before opening or advancing a world', (tick) => {
+    const bundle = record();
+    let opened = 0;
+    const replay = SessionReplayer.fromBundle(bundle, {
+      worldFactory: (snapshot) => {
+        opened++;
+        const world = freshWorld();
+        world.applySnapshot(snapshot);
+        return world;
+      },
+    });
+    for (const inspect of [
+      () => snapshotAtTick(bundle, tick),
+      () => replay.openAt(tick),
+      () => replay.stateAtTick(tick),
+      () => replay.forkAt(tick),
+      () => replay.tickEntriesBetween(tick, 2),
+      () => replay.tickEntriesBetween(0, tick),
+    ]) {
+      expect(inspect).toThrowError(expect.objectContaining({
+        name: 'BundleRangeError',
+        code: 'tick_not_integer',
+        details: { code: 'tick_not_integer', requested: Number.isFinite(tick) ? tick : null },
+      }));
+    }
+    expect(opened).toBe(0);
+  });
+
+  it('preserves integer bounds, endpoint inclusivity and range errors', () => {
+    const replay = SessionReplayer.fromBundle(record(), {
+      worldFactory: (snapshot) => {
+        const world = freshWorld();
+        world.applySnapshot(snapshot);
+        return world;
+      },
+    });
+    expect(replay.openAt(0).tick).toBe(0);
+    expect(replay.stateAtTick(1).tick).toBe(1);
+    expect(replay.openAt(2).tick).toBe(2);
+    expect(replay.tickEntriesBetween(1, 2).map(e => e.tick)).toEqual([1, 2]);
+    expect(() => replay.openAt(-1)).toThrowError(expect.objectContaining({ code: 'too_low' }));
+    expect(() => replay.openAt(3)).toThrowError(expect.objectContaining({ code: 'too_high' }));
+    expect(() => replay.tickEntriesBetween(2, 1)).toThrowError(expect.objectContaining({ code: 'range_invalid' }));
+  });
+});
 
 describe('factory contract guards (silent-failure fixes)', () => {
   it('a factory that never applies the snapshot throws factory_snapshot_not_applied (was: silent tick-0 world)', () => {

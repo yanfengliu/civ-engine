@@ -24,7 +24,7 @@ import type { CommandExecutionResult, ComponentRegistry, World } from './world.j
 import type { WorldSnapshot } from './serializer.js';
 import { createForkBuilder, type ForkBuilder } from './session-fork.js';
 import { compareRegistration } from './session-registration.js';
-import { assertContiguousTickEntries } from './session-continuity.js';
+import { assertContiguousTickEntries, assertIntegerTick } from './session-continuity.js';
 import { describeSelfCheckCoverage } from './session-self-check-coverage.js';
 import { validateBundleMarkers } from './session-replayer-markers.js';
 import { assertBundleShape, assertFactoryContract } from './session-replayer-guards.js';
@@ -205,6 +205,7 @@ export class SessionReplayer<
   }
 
   openAt(targetTick: number): World<TEventMap, TCommandMap, TComponents, TState> {
+    assertIntegerTick(targetTick);
     const md = this._bundle.metadata;
     const upper = replayableUpperBound(md);
     if (targetTick < md.startTick) {
@@ -272,6 +273,8 @@ export class SessionReplayer<
   }
 
   tickEntriesBetween(fromTick: number, toTick: number): SessionTickEntry<TEventMap, TDebug>[] {
+    assertIntegerTick(fromTick);
+    assertIntegerTick(toTick);
     const md = this._bundle.metadata;
     // Shared reachable-upper-bound rule (persistedEndTick for incomplete
     // bundles; max(endTick, persistedEndTick) recovers a legacy understated

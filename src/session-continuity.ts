@@ -1,4 +1,17 @@
-import { BundleIntegrityError } from './session-errors.js';
+import { BundleIntegrityError, BundleRangeError } from './session-errors.js';
+
+export function assertIntegerTick(tick: number): void {
+  // Reject NaN/fractional up front: the engine's tick discipline is
+  // non-negative integers, and the range/failure/continuity checks below all
+  // pass for NaN (every comparison is false) — without this a NaN/2.5 tick
+  // would fold to a made-up state instead of erroring (full-review 2026-06-13 M5).
+  if (!Number.isInteger(tick)) {
+    throw new BundleRangeError(
+      `tick ${tick} must be a non-negative integer`,
+      { code: 'tick_not_integer', requested: Number.isFinite(tick) ? tick : null },
+    );
+  }
+}
 
 /**
  * Assert that `ticks` contiguously covers `(fromTick, toTick]` — every tick in
