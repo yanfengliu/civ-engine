@@ -1,8 +1,47 @@
-import type { RecordedCommand } from './session-bundle.js';
+import { replayableUpperBound, type RecordedCommand, type SessionMetadata } from './session-bundle.js';
 import { commandsEquivalent } from './session-bundle-equivalence.js';
 import { BundleIntegrityError, ReplayHandlerMissingError } from './session-errors.js';
 import type { SubmissionDivergence } from './session-replayer-types.js';
 import type { World } from './world.js';
+
+// Submission T belongs to the step ending at T+1. The last tick can
+// already have pending input. Keep it for inspection without stepping it.
+export function indexSubmissions<C>(
+  commands: readonly RecordedCommand<C>[], md: SessionMetadata,
+): Map<number, RecordedCommand<C>[]> {
+  const end = replayableUpperBound(md);
+  const limited = md.incomplete || md.endTick < md.persistedEndTick;
+  const byTick = new Map<number, RecordedCommand<C>[]>();
+  for (const row of commands) {
+    const { submissionTick: tick, sequence } = row;
+    if (limited && tick > end) continue;
+    if (!Number.isSafeInteger(tick) || tick < md.startTick || tick > end) {
+      throw new BundleIntegrityError('command outside the submission interval', {
+        code: 'invalid_submission_tick', tick: Number.isSafeInteger(tick) ? tick : null,
+      });
+    }
+    if (!Number.isSafeInteger(sequence) || sequence < 0) {
+      throw new BundleIntegrityError(`tick ${tick}: invalid command sequence`, {
+        code: 'invalid_submission_sequence', tick,
+      });
+    }
+    const list = byTick.get(tick);
+    if (list) list.push(row);
+    else byTick.set(tick, [row]);
+  }
+  for (const [tick, rows] of byTick) {
+    rows.sort((a, b) => a.sequence - b.sequence);
+    for (let i = 1; i < rows.length; i++) {
+      const { sequence } = rows[i];
+      if (rows[i - 1].sequence === sequence) {
+        throw new BundleIntegrityError(`tick ${tick}: repeated command sequence ${sequence}`, {
+          code: 'duplicate_submission_sequence', tick, sequence,
+        });
+      }
+    }
+  }
+  return byTick;
+}
 
 /** Seeking and verification must submit the same commands in the same order.
  * Only a verification pass compares outcomes. A rejection has no execution

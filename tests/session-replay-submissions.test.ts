@@ -43,6 +43,41 @@ function replay(bundle: Match, reason?: string) {
 }
 
 describe('checking recorded submissions separately from execution', () => {
+  it.each([-3, 0, 0.5, 1.5, NaN, 8])('rejects a misplaced command at %s before lookup can skip it', tick => {
+    const bundle = record();
+    bundle.commands[0].submissionTick = tick;
+    expect(() => replay(bundle)).toThrowError(expect.objectContaining({ code: 'invalid_submission_tick' }));
+  });
+
+  it.each([-1, 2.5, NaN, Number.MAX_SAFE_INTEGER + 1, undefined])('requires a usable recorded sequence (%s)', value => {
+    const bundle = record();
+    const row = bundle.commands[0];
+    Object.assign(row, { sequence: value });
+    Object.assign(row.result, { sequence: value });
+    expect(() => replay(bundle)).toThrowError(expect.objectContaining({ code: 'invalid_submission_sequence' }));
+  });
+
+  it('rejects duplicated command identities at a tick even when both results repeat that identity', () => {
+    const bundle = record();
+    const repeated = bundle.commands[0].sequence;
+    bundle.commands[1].sequence = repeated;
+    Object.assign(bundle.commands[1].result, { sequence: repeated });
+    expect(() => replay(bundle)).toThrowError(expect.objectContaining({ code: 'duplicate_submission_sequence' }));
+  });
+
+  it('allows a pending command at the end and ignores an unpublished tail beyond an incomplete horizon', () => {
+    const bundle = record();
+    const pending = structuredClone(bundle.commands[0]);
+    pending.submissionTick = bundle.metadata.endTick;
+    Object.assign(pending.result, { tick: pending.submissionTick });
+    bundle.commands.push(pending);
+    expect(replay(bundle).selfCheck().ok).toBe(true);
+    bundle.metadata.incomplete = true;
+    bundle.metadata.persistedEndTick = 3;
+    bundle.commands.push(structuredClone(pending));
+    expect(replay(bundle).selfCheck()).toMatchObject({ ok: true, coverage: { complete: true } });
+  });
+
   it('handles mid-session capture, rejection, two submissions at a tick and local sequence resets', () => {
     const bundle = record();
     expect(bundle.commands[0]).toMatchObject({ submissionTick: 1, sequence: 1, result: { accepted: false } });

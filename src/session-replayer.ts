@@ -1,6 +1,6 @@
 import { advanceOneTick } from './playtest-advance.js';
 import { compareTickDiff } from './session-replay-diff.js';
-import { submitReplayCommands } from './session-replay-commands.js';
+import { indexSubmissions, submitReplayCommands } from './session-replay-commands.js';
 import type { JsonValue } from './json.js';
 import type {
   EntityRef,
@@ -93,15 +93,7 @@ export class SessionReplayer<
     // Build per-tick indices once at construction. Commands are sorted by
     // sequence within a tick to preserve ordering for replay; events and
     // executions retain bundle order (already monotonic per tick).
-    this._commandsByTick = new Map();
-    for (const cmd of bundle.commands) {
-      const list = this._commandsByTick.get(cmd.submissionTick);
-      if (list) list.push(cmd);
-      else this._commandsByTick.set(cmd.submissionTick, [cmd]);
-    }
-    for (const list of this._commandsByTick.values()) {
-      list.sort((a, b) => a.sequence - b.sequence);
-    }
+    this._commandsByTick = indexSubmissions(bundle.commands, bundle.metadata);
     this._ticksByTick = new Map();
     for (const tickEntry of bundle.ticks) {
       this._ticksByTick.set(tickEntry.tick, tickEntry);

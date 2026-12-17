@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.3 — 2026-12-17
+
+Replay now checks command ticks and sequences before grouping submissions. A rejected command can no longer disappear behind an invalid tick or reuse another command’s identity at the same tick.
+
 ## 2.15.2 — 2026-12-17
 
 Live exports with an understated end tick work up to the last durable checkpoint even when extra steps follow it. Invalid evidence inside that interval still fails.
