@@ -445,7 +445,7 @@ describe('review-posture predicate controls', () => {
     expect(agents, 'mutation target must exist').toContain(remove);
     const mutated = agents.replace(remove, '');
     expect(mutated, 'the unrelated model-pin mention remains').toContain(
-      'Reviewer model pins live only in `../fleet/docs/skills/multi-cli-review.md`',
+      'Reviewers never hardcode CLI versions or model IDs; use the latest flagship model at highest thinking effort with fallback per `../fleet/docs/skills/multi-cli-review.md`',
     );
     expect(() => assertReviewPosture(mutated, readme())).toThrow(error);
   });
