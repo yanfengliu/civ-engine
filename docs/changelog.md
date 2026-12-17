@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.13.2 — 2026-12-16
+
+Refresh the engine and private MCP server lockfiles to address the failing dependency audit. The MCP server now reports 0.1.3. Its locked runtime uses cross-spawn 7.1.2. Both test environments now use Vite 8.4.4. Existing game integrations and recordings require no changes.
+
 ## 2.13.1 — 2026-11-08
 
 Fixes component-row order in snapshots reconstructed from recorded tick diffs. When a lower entity ID gains or regains a component, `snapshotAtTick` now emits the changed component store in ascending numeric entity-ID order, matching `World.serialize()`. Complete component values and recorded bundle bytes are unchanged; no caller migration, new API or saved field is required. The existing partial-hydration limits remain: use `SessionReplayer.openAt(tick).serialize()` when replayed RNG, configuration or resource bookkeeping is required.
