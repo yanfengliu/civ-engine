@@ -36,4 +36,6 @@ Use small failing recordings to check the public APIs and run the same real game
 
 The base was `a83fae645f4b59d97262f1547960d4f0b45c6a85`. The candidate through `d172cd99e96ddc4274592374f69f5b323c2c9b99` passed all eleven gates. The match covers 36,099 ticks, with 311 accepted commands and 13 rejections. With its original game logic the recorded execution and checkpoint evidence matched. Comparing every published diff also found three redundant writes to the empty human command queue. With newer scouting logic the first changed movement is at tick one.
 
+The [independent replay review](reviews/0_implementation.md) found five gaps. The [repair check](reviews/1_implementation.md) confirmed them resolved through `de0c1a36bdc5deb22d8259640af6a78623ff80ea`, including validator-only rejections, old live tails and a scenario that ends at its initial tick.
+
 The state scans and their JSON work accounted for 26.4% of non-idle, non-GC samples with 84 units and two players and 23.2% with 110 units and four players. The render adapter copied both full entity maps while processing small updates.
