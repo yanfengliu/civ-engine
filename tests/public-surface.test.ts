@@ -46,4 +46,11 @@ describe('public surface pin', () => {
     const indexSrc = readFileSync(path.join(process.cwd(), 'src', 'index.ts'), 'utf8');
     expect(indexSrc).toContain("import './session-internals.js';");
   });
+
+  it('keeps zero runtime dependencies in package.json', () => {
+    const pkg = JSON.parse(
+      readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'),
+    ) as { dependencies?: Record<string, string> };
+    expect(Object.keys(pkg.dependencies ?? {})).toEqual([]);
+  });
 });

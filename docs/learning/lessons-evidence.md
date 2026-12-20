@@ -15,6 +15,4 @@ Lesson: the durable rule or trap, phrased so it transfers to future work.
 Pointer: devlog entry, file, or test that illustrates it.
 ```
 
----
-
-## Entries
+_(empty)_
